@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: pn_db
+    environment:
+      POSTGRES_DB: pariyojna_nirikshan
+      POSTGRES_USER: pn_user
+      POSTGRES_PASSWORD: pn_password_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U pn_user -d pariyojna_nirikshan"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pn_backend
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/pariyojna_nirikshan
+      SPRING_DATASOURCE_USERNAME: pn_user
+      SPRING_DATASOURCE_PASSWORD: pn_password_dev
+      JWT_SECRET: pariyojna-nirikshan-dev-jwt-secret-key-must-be-at-least-32-characters
+      UPLOAD_PATH: /uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8080/api/v1
+        VITE_WS_URL: http://localhost:8080/ws
+    container_name: pn_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  pg_data:
+  uploads_data:
